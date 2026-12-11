@@ -1,3 +1,4 @@
+import { useState, type MouseEvent } from 'react';
 import { Github, ExternalLink, Info, CheckCircle2 } from 'lucide-react';
 import { ProjectItem } from '../data/portfolio';
 
@@ -7,8 +8,44 @@ interface ProjectCardProps {
 }
 
 export default function ProjectCard({ project, onOpenDetails }: ProjectCardProps) {
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50, active: false });
+
+  const handleMouseMove = (e: MouseEvent<HTMLElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width;
+    const py = (e.clientY - rect.top) / rect.height;
+    setTilt({
+      rx: (0.5 - py) * 7,
+      ry: (px - 0.5) * 8,
+      gx: px * 100,
+      gy: py * 100,
+      active: true,
+    });
+  };
+
+  const handleMouseLeave = () => {
+    setTilt({ rx: 0, ry: 0, gx: 50, gy: 50, active: false });
+  };
+
   return (
-    <article className="group glass flex h-full flex-col overflow-hidden rounded-3xl transition-all duration-300 hover:-translate-y-2 hover:shadow-glow hover:border-primary/50">
+    <article
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      style={{
+        transform: tilt.active
+          ? `perspective(900px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) translateY(-6px)`
+          : 'perspective(900px) rotateX(0deg) rotateY(0deg) translateY(0px)',
+      }}
+      className="group glass relative flex h-full flex-col overflow-hidden rounded-3xl transition-transform duration-200 ease-out hover:shadow-glow hover:border-primary/50"
+    >
+      {/* Subtle 3D cursor-tracking glare */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-10 rounded-3xl opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+        style={{
+          background: `radial-gradient(280px circle at ${tilt.gx}% ${tilt.gy}%, oklch(66% 0.19 250 / 0.14), transparent 70%)`,
+        }}
+      />
       {/* Thumbnail with category pill & gradient overlay */}
       <div className="relative h-52 overflow-hidden border-b border-border/80">
         <img

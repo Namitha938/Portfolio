@@ -6,6 +6,7 @@ import Hero from './components/Hero';
 import Footer from './components/Footer';
 import EasterEggs from './components/EasterEggs';
 import LivePresence from './components/LivePresence';
+import CommandPalette from './components/CommandPalette';
 
 const About = lazy(() => import('./components/About'));
 const Skills = lazy(() => import('./components/Skills'));
@@ -119,6 +120,9 @@ export default function App() {
 
       {/* Optional Real-Time Multiplayer Cursors & Chat (activates when VITE_WS_URL is set) */}
       <LivePresence />
+
+      {/* Ctrl+K / Cmd+K Quick Jump Command Palette */}
+      <CommandPalette />
     </div>
   );
 }
