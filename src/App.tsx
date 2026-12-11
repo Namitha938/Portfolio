@@ -4,6 +4,8 @@ import ScrollProgress from './components/ScrollProgress';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
 import Footer from './components/Footer';
+import EasterEggs from './components/EasterEggs';
+import LivePresence from './components/LivePresence';
 
 const About = lazy(() => import('./components/About'));
 const Skills = lazy(() => import('./components/Skills'));
@@ -111,6 +113,12 @@ export default function App() {
 
       {/* Vercel Web Analytics */}
       <Analytics />
+
+      {/* DevTools / Konami / Cat Easter Eggs */}
+      <EasterEggs />
+
+      {/* Optional Real-Time Multiplayer Cursors & Chat (activates when VITE_WS_URL is set) */}
+      <LivePresence />
     </div>
   );
 }

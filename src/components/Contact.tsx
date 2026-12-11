@@ -16,7 +16,7 @@ export default function Contact({ onRequestResume }: ContactProps) {
   });
 
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({});
-  const [submittedStatus, setSubmittedStatus] = useState<'idle' | 'success' | 'error'>('idle');
+  const [submittedStatus, setSubmittedStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
   const [statusMessage, setStatusMessage] = useState('');
 
   const validate = () => {
@@ -36,12 +36,33 @@ export default function Contact({ onRequestResume }: ContactProps) {
     return Object.keys(errors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) {
       setSubmittedStatus('error');
       setStatusMessage('Please complete all required fields.');
       return;
+    }
+
+    setSubmittedStatus('sending');
+    setStatusMessage('Sending your message...');
+
+    // Try Vercel Resend serverless endpoint first; fall back cleanly to mailto:
+    try {
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData),
+      });
+
+      if (response.ok) {
+        setSubmittedStatus('success');
+        setStatusMessage(`Thank you, ${formData.name}! Your message has been sent directly to ${personalInfo.email}.`);
+        setFormData({ name: '', email: '', message: '' });
+        return;
+      }
+    } catch {
+      // Static / local dev fallback to mailto below
     }
 
     const subject = encodeURIComponent(`Portfolio Inquiry from ${formData.name}`);

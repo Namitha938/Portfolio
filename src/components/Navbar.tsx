@@ -1,16 +1,42 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Download, Menu, X, Sun, Moon } from 'lucide-react';
 import { navItems, personalInfo } from '../data/portfolio';
+import ThemeToast, { type ToastMessage } from './ThemeToast';
 
 export default function Navbar() {
   const [activeSection, setActiveSection] = useState('home');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0, opacity: 0 });
+  const [themeToast, setThemeToast] = useState<ToastMessage | null>(null);
   const [isLightMode, setIsLightMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return localStorage.getItem('theme') === 'light';
   });
+
+  const dismissToast = useCallback(() => setThemeToast(null), []);
+
+  const toggleTheme = () => {
+    setIsLightMode((prev) => {
+      const next = !prev;
+      setThemeToast(
+        next
+          ? {
+              id: Date.now(),
+              emoji: '☀️',
+              title: 'Flashbang Warning!',
+              description: 'Light mode activated. Brave choice — hope your sunglasses are ready!',
+            }
+          : {
+              id: Date.now(),
+              emoji: '🌙',
+              title: 'Back to the Dark Side',
+              description: 'Cosmic dark mode restored. Your eyes thank you.',
+            }
+      );
+      return next;
+    });
+  };
 
   useEffect(() => {
     const root = document.documentElement;
@@ -148,7 +174,7 @@ export default function Navbar() {
           {/* Light / Dark Theme Toggle */}
           <button
             type="button"
-            onClick={() => setIsLightMode((prev) => !prev)}
+            onClick={toggleTheme}
             aria-label={isLightMode ? 'Switch to dark mode' : 'Switch to light mode'}
             title={isLightMode ? 'Switch to dark mode' : 'Switch to light mode'}
             className="rounded-full border border-border bg-secondary/35 p-2 text-foreground transition-all hover:border-primary/60 hover:bg-secondary hover:scale-105 active:scale-95 cursor-pointer"
@@ -218,6 +244,9 @@ export default function Navbar() {
           </ul>
         </div>
       )}
+
+      {/* Cheeky Light/Dark Mode Toast Notification */}
+      <ThemeToast toast={themeToast} onDismiss={dismissToast} />
     </header>
   );
 }

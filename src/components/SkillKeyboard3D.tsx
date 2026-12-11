@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
-import { Keyboard, RotateCcw, Eye, Sparkles } from 'lucide-react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { Keyboard, RotateCcw, Eye, Sparkles, Palette, Volume2, VolumeX } from 'lucide-react';
 
 export interface SkillKey {
   id: string;
@@ -11,6 +11,21 @@ export interface SkillKey {
   width?: number;      // Key width unit (default 1)
   hotkey?: string;     // Physical keyboard character trigger
 }
+
+interface KeyboardTheme {
+  id: string;
+  name: string;
+  overrideColor: string | null; // null = per-category RGB
+  swatch: string;
+}
+
+const KEYBOARD_THEMES: KeyboardTheme[] = [
+  { id: 'rgb', name: 'Category RGB', overrideColor: null, swatch: 'linear-gradient(135deg,#38bdf8,#c084fc,#f472b6)' },
+  { id: 'ocean', name: 'Neon Ocean', overrideColor: '#22d3ee', swatch: '#22d3ee' },
+  { id: 'sunset', name: 'Sunset Synth', overrideColor: '#fb7185', swatch: '#fb7185' },
+  { id: 'emerald', name: 'Matrix Mint', overrideColor: '#34d399', swatch: '#34d399' },
+  { id: 'violet', name: 'Cosmic Violet', overrideColor: '#a78bfa', swatch: '#a78bfa' },
+];
 
 interface SkillKeyboard3DProps {
   selectedCategory: string;
@@ -368,8 +383,44 @@ export default function SkillKeyboard3D({ selectedCategory }: SkillKeyboard3DPro
   const [activeKey, setActiveKey] = useState<SkillKey>(defaultKey);
   const [pressedId, setPressedId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'3d' | 'top'>('3d');
+  const [themeId, setThemeId] = useState<string>('rgb');
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+  const [showCustomizer, setShowCustomizer] = useState<boolean>(false);
+  const [customColor, setCustomColor] = useState<string | null>(null);
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
   const stageRef = useRef<HTMLDivElement>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+
+  const activeTheme = KEYBOARD_THEMES.find((t) => t.id === themeId) ?? KEYBOARD_THEMES[0];
+
+  const getKeyColor = useCallback(
+    (skill: SkillKey) => customColor ?? activeTheme.overrideColor ?? skill.color,
+    [customColor, activeTheme.overrideColor]
+  );
+
+  // Subtle mechanical key click via Web Audio API (zero audio file downloads)
+  const playClickSound = useCallback(() => {
+    if (!soundEnabled || typeof window === 'undefined') return;
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!audioCtxRef.current) audioCtxRef.current = new AudioCtx();
+      const ctx = audioCtxRef.current;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(140, ctx.currentTime + 0.045);
+      gain.gain.setValueAtTime(0.08, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.05);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.055);
+    } catch {
+      // Ignore blocked audio contexts
+    }
+  }, [soundEnabled]);
 
   // Physical keyboard support (skips inputs/textareas)
   useEffect(() => {
@@ -390,6 +441,7 @@ export default function SkillKeyboard3D({ selectedCategory }: SkillKeyboard3DPro
       if (matched) {
         setActiveKey(matched);
         setPressedId(matched.id);
+        playClickSound();
       }
     };
 
@@ -403,7 +455,7 @@ export default function SkillKeyboard3D({ selectedCategory }: SkillKeyboard3DPro
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, []);
+  }, [playClickSound]);
 
   // Mouse parallax tilt on keyboard stage
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -424,10 +476,13 @@ export default function SkillKeyboard3D({ selectedCategory }: SkillKeyboard3DPro
   const handlePress = (skill: SkillKey) => {
     setActiveKey(skill);
     setPressedId(skill.id);
+    playClickSound();
     window.setTimeout(() => {
       setPressedId((prev) => (prev === skill.id ? null : prev));
     }, 180);
   };
+
+  const activeColor = getKeyColor(activeKey);
 
   const boardTransform =
     viewMode === 'top'
@@ -441,7 +496,7 @@ export default function SkillKeyboard3D({ selectedCategory }: SkillKeyboard3DPro
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full opacity-25 blur-3xl transition-colors duration-300"
-          style={{ backgroundColor: activeKey.color }}
+          style={{ backgroundColor: activeColor }}
         />
         <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-4">
@@ -449,10 +504,10 @@ export default function SkillKeyboard3D({ selectedCategory }: SkillKeyboard3DPro
             <div
               className="flex h-14 min-w-[3.5rem] shrink-0 items-center justify-center rounded-xl border px-3 font-display text-sm font-bold tracking-wider shadow-lg transition-all duration-200"
               style={{
-                borderColor: activeKey.color,
-                color: activeKey.color,
-                backgroundColor: `${activeKey.color}18`,
-                boxShadow: `0 0 22px -4px ${activeKey.color}66`,
+                borderColor: activeColor,
+                color: activeColor,
+                backgroundColor: `${activeColor}18`,
+                boxShadow: `0 0 22px -4px ${activeColor}66`,
               }}
             >
               {activeKey.id === 'spacebar' ? 'SPACE' : activeKey.label}
@@ -466,9 +521,9 @@ export default function SkillKeyboard3D({ selectedCategory }: SkillKeyboard3DPro
                 <span
                   className="rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider"
                   style={{
-                    borderColor: `${activeKey.color}55`,
-                    color: activeKey.color,
-                    backgroundColor: `${activeKey.color}14`,
+                    borderColor: `${activeColor}55`,
+                    color: activeColor,
+                    backgroundColor: `${activeColor}14`,
                   }}
                 >
                   {activeKey.category}
@@ -480,8 +535,30 @@ export default function SkillKeyboard3D({ selectedCategory }: SkillKeyboard3DPro
             </div>
           </div>
 
-          {/* 3D View Controls */}
-          <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
+          {/* 3D View & Customizer Controls */}
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-center shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowCustomizer((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+                showCustomizer
+                  ? 'border-primary bg-primary/15 text-primary'
+                  : 'border-border bg-secondary/40 text-foreground hover:border-primary/60 hover:bg-secondary'
+              }`}
+              title="Customize keycap colors"
+            >
+              <Palette className="size-3.5" />
+              <span>Customize</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSoundEnabled((prev) => !prev)}
+              aria-label={soundEnabled ? 'Mute keycap sound' : 'Enable keycap sound'}
+              title={soundEnabled ? 'Mute keycap click sound' : 'Enable keycap click sound'}
+              className="inline-flex items-center rounded-full border border-border bg-secondary/40 p-1.5 text-muted-foreground transition-all hover:border-primary/60 hover:text-foreground cursor-pointer"
+            >
+              {soundEnabled ? <Volume2 className="size-3.5 text-primary" /> : <VolumeX className="size-3.5" />}
+            </button>
             <button
               type="button"
               onClick={() => setViewMode(viewMode === '3d' ? 'top' : '3d')}
@@ -497,15 +574,62 @@ export default function SkillKeyboard3D({ selectedCategory }: SkillKeyboard3DPro
                 setViewMode('3d');
                 setTilt({ rx: 0, ry: 0 });
                 setActiveKey(defaultKey);
+                setThemeId('rgb');
+                setCustomColor(null);
               }}
               className="inline-flex items-center gap-1 rounded-full border border-border bg-secondary/40 p-1.5 text-muted-foreground transition-all hover:border-primary/60 hover:text-foreground cursor-pointer"
               aria-label="Reset 3D keyboard view"
-              title="Reset view"
+              title="Reset view & colors"
             >
               <RotateCcw className="size-3.5" />
             </button>
           </div>
         </div>
+
+        {/* Keycap Customizer Bar */}
+        {showCustomizer && (
+          <div className="relative mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mr-1">
+                Keycap Theme:
+              </span>
+              {KEYBOARD_THEMES.map((theme) => {
+                const isActive = !customColor && themeId === theme.id;
+                return (
+                  <button
+                    key={theme.id}
+                    type="button"
+                    onClick={() => {
+                      setThemeId(theme.id);
+                      setCustomColor(null);
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-all cursor-pointer ${
+                      isActive
+                        ? 'border-primary bg-primary/15 text-foreground'
+                        : 'border-border/70 bg-secondary/30 text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    <span
+                      className="size-2.5 rounded-full shrink-0"
+                      style={{ background: theme.swatch }}
+                    />
+                    <span>{theme.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <label className="inline-flex items-center gap-2 text-[11px] text-muted-foreground cursor-pointer">
+              <span>Custom Accent</span>
+              <input
+                type="color"
+                value={customColor ?? activeColor}
+                onChange={(e) => setCustomColor(e.target.value)}
+                aria-label="Pick custom keycap accent color"
+                className="h-6 w-8 cursor-pointer rounded border border-border bg-transparent p-0"
+              />
+            </label>
+          </div>
+        )}
       </div>
 
       {/* Interactive 3D Keyboard Stage */}
@@ -519,7 +643,7 @@ export default function SkillKeyboard3D({ selectedCategory }: SkillKeyboard3DPro
         <div
           aria-hidden="true"
           className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-64 w-[38rem] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-25 blur-[90px] transition-colors duration-500"
-          style={{ backgroundColor: activeKey.color }}
+          style={{ backgroundColor: activeColor }}
         />
 
         <div className="mx-auto min-w-[600px] max-w-[780px] px-4">
@@ -550,6 +674,7 @@ export default function SkillKeyboard3D({ selectedCategory }: SkillKeyboard3DPro
                   {row.map((skill) => {
                     const isSelected = activeKey.id === skill.id;
                     const isPressed = pressedId === skill.id;
+                    const keyColor = getKeyColor(skill);
                     const matchesCategory =
                       selectedCategory === 'All' || skill.category === selectedCategory;
 
@@ -564,7 +689,7 @@ export default function SkillKeyboard3D({ selectedCategory }: SkillKeyboard3DPro
                         style={{
                           flexGrow: skill.width ?? 1,
                           flexBasis: 0,
-                          ['--key-color' as string]: skill.color,
+                          ['--key-color' as string]: keyColor,
                         }}
                         className={`kb-keycap group relative flex h-12 sm:h-14 flex-col items-center justify-center rounded-xl border text-center transition-all duration-150 cursor-pointer focus:outline-none ${
                           isPressed
@@ -579,7 +704,7 @@ export default function SkillKeyboard3D({ selectedCategory }: SkillKeyboard3DPro
                         <span
                           className="font-display text-[11px] sm:text-xs font-bold tracking-wider transition-colors"
                           style={{
-                            color: isSelected || isPressed ? skill.color : undefined,
+                            color: isSelected || isPressed ? keyColor : undefined,
                           }}
                         >
                           {skill.label}
