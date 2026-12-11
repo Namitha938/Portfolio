@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Download, Menu, X } from 'lucide-react';
+import { Download, Menu, X, Sun, Moon } from 'lucide-react';
 import { navItems, personalInfo } from '../data/portfolio';
 
 export default function Navbar() {
@@ -7,6 +7,21 @@ export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0, opacity: 0 });
+  const [isLightMode, setIsLightMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return localStorage.getItem('theme') === 'light';
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (isLightMode) {
+      root.classList.add('light');
+      localStorage.setItem('theme', 'light');
+    } else {
+      root.classList.remove('light');
+      localStorage.setItem('theme', 'dark');
+    }
+  }, [isLightMode]);
 
   const navLinksRef = useRef<{ [key: string]: HTMLAnchorElement | null }>({});
 
@@ -128,8 +143,23 @@ export default function Navbar() {
           </div>
         </div>
 
-        {/* CTA & Mobile/Tablet Menu Toggle */}
+        {/* CTA, Theme Toggle & Mobile/Tablet Menu Toggle */}
         <div className="flex items-center gap-2">
+          {/* Light / Dark Theme Toggle */}
+          <button
+            type="button"
+            onClick={() => setIsLightMode((prev) => !prev)}
+            aria-label={isLightMode ? 'Switch to dark mode' : 'Switch to light mode'}
+            title={isLightMode ? 'Switch to dark mode' : 'Switch to light mode'}
+            className="rounded-full border border-border bg-secondary/35 p-2 text-foreground transition-all hover:border-primary/60 hover:bg-secondary hover:scale-105 active:scale-95 cursor-pointer"
+          >
+            {isLightMode ? (
+              <Moon className="size-4 text-primary" />
+            ) : (
+              <Sun className="size-4 text-primary" />
+            )}
+          </button>
+
           {/* Direct Resume Download Button */}
           <a
             href={personalInfo.resumeUrl}

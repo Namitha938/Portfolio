@@ -7,6 +7,14 @@ interface Particle {
   vy: number;
 }
 
+interface Star {
+  x: number;
+  y: number;
+  r: number;
+  phase: number;
+  speed: number;
+}
+
 export default function ParticleCanvas() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -22,6 +30,7 @@ export default function ParticleCanvas() {
     let bounds = canvas.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const particles: Particle[] = [];
+    const stars: Star[] = [];
     const mouse = { x: -1000, y: -1000, radius: 150 };
     let frameCount = 0;
     let isVisible = true;
@@ -39,6 +48,7 @@ export default function ParticleCanvas() {
     const initParticles = () => {
       resize();
       particles.length = 0;
+      stars.length = 0;
       const count = Math.min(48, Math.round((width * height) / 30000));
       for (let i = 0; i < count; i++) {
         particles.push({
@@ -46,6 +56,16 @@ export default function ParticleCanvas() {
           y: Math.random() * height,
           vx: (Math.random() - 0.5) * 0.35,
           vy: (Math.random() - 0.5) * 0.35,
+        });
+      }
+      const starCount = Math.min(60, Math.round((width * height) / 22000));
+      for (let i = 0; i < starCount; i++) {
+        stars.push({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          r: Math.random() * 1.4 + 0.4,
+          phase: Math.random() * Math.PI * 2,
+          speed: Math.random() * 0.025 + 0.01,
         });
       }
     };
@@ -68,6 +88,20 @@ export default function ParticleCanvas() {
         return;
       }
       ctx.clearRect(0, 0, width, height);
+
+      const isLight = document.documentElement.classList.contains('light');
+
+      // Subtle twinkling cosmic starfield
+      for (const s of stars) {
+        s.phase += s.speed;
+        const alpha = (0.25 + 0.55 * (0.5 + 0.5 * Math.sin(s.phase))) * (isLight ? 0.35 : 1);
+        ctx.fillStyle = isLight
+          ? `rgba(79, 70, 229, ${alpha.toFixed(2)})`
+          : `rgba(210, 225, 255, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       // Move & wrap particles
       for (const p of particles) {
